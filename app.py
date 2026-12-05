@@ -160,7 +160,8 @@ with tab_modelo:
   con el peso, el nombre por ser un identificador y el año del modelo por ser una variable temporal.
 - **Pipeline:** imputación con la mediana y escalado de las numéricas, One Hot para el origen y regresión Ridge.
   Todo se ajustó solo con el entrenamiento para evitar fuga de datos.
-- **Selección:** se compararon 4 modelos clásicos y 3 ensambles con validación cruzada de 5 pliegues.
+- **Selección:** se compararon 4 modelos clásicos (regresión lineal, árbol de decisión, red neuronal y KNN)
+  y 2 ensambles (Bagging y Boosting) con validación cruzada de 5 pliegues.
   Solo la regresión lineal no sobreajustó, y el ANOVA no mostró diferencias entre los modelos,
   así que se eligió la regresión lineal, que además es la más sencilla.
 """
