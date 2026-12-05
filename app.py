@@ -46,7 +46,6 @@ with tab_pred:
         cilindros = st.selectbox("Cilindros", [3, 4, 5, 6, 8], index=1)
         peso = st.slider("Peso (libras)", 1600, 5200, 2800, step=50)
         aceleracion = st.slider("Aceleración de 0 a 60 mph (segundos)", 8.0, 25.0, 15.5, step=0.1)
-        anio = st.slider("Año del modelo", 1970, 1982, 1976)
         origen = st.radio("Origen", ["usa", "europe", "japan"],
                           format_func={"usa": "Estados Unidos", "europe": "Europa", "japan": "Japón"}.get,
                           horizontal=True)
@@ -55,7 +54,6 @@ with tab_pred:
         "cylinders": cilindros,
         "weight": peso,
         "acceleration": aceleracion,
-        "model_year": anio - 1900,   # el modelo se entrenó con el año en dos cifras (70 a 82)
         "origin": origen,
     }])[columnas]
     mpg = float(modelo.predict(carro)[0])
@@ -65,14 +63,14 @@ with tab_pred:
         a, b = st.columns(2)
         a.metric("Millas por galón", f"{mpg:.1f}")
         b.metric("Kilómetros por litro", f"{mpg * MPG_A_KML:.1f}")
-        st.caption("El error típico del modelo en el conjunto de prueba es de unas 3,1 mpg (RMSE).")
+        st.caption("El error típico del modelo en el conjunto de prueba es de unas 4,0 mpg (RMSE).")
 
         # El carro ingresado comparado con los carros reales del dataset
         base = alt.Chart(datos).mark_circle(opacity=0.45, size=45).encode(
             x=alt.X("weight", title="Peso (libras)"),
             y=alt.Y("mpg", title="Millas por galón"),
             color=alt.Color("origin", title="Origen"),
-            tooltip=["name", "mpg", "weight", "cylinders", "model_year", "origin"],
+            tooltip=["name", "mpg", "weight", "cylinders", "acceleration", "origin"],
         )
         punto = alt.Chart(pd.DataFrame({"weight": [peso], "mpg": [mpg]})).mark_point(
             shape="diamond", size=300, filled=True, color="black"
@@ -84,8 +82,8 @@ with tab_pred:
 with tab_lote:
     st.subheader("Predecir un archivo de carros")
     st.write(
-        "Sube un archivo CSV con las columnas `cylinders`, `weight`, `acceleration`, `model_year` "
-        "(en dos cifras, de 70 a 82) y `origin` (usa, europe o japan). La aplicación agrega la predicción "
+        "Sube un archivo CSV con las columnas `cylinders`, `weight`, `acceleration` "
+        "y `origin` (usa, europe o japan). La aplicación agrega la predicción "
         "a cada fila. Si no tienes un archivo, puedes probar con una muestra del dataset."
     )
     archivo = st.file_uploader("Archivo CSV", type="csv")
@@ -119,10 +117,10 @@ with tab_datos:
     origenes = f1.multiselect("Origen", sorted(datos["origin"].unique()), default=sorted(datos["origin"].unique()))
     cilindros_f = f2.multiselect("Cilindros", sorted(datos["cylinders"].unique()),
                                  default=sorted(datos["cylinders"].unique()))
-    anios = f3.slider("Años del modelo", 70, 82, (70, 82))
+    pesos = f3.slider("Peso (libras)", 1600, 5200, (1600, 5200), step=100)
 
     filtrados = datos[datos["origin"].isin(origenes) & datos["cylinders"].isin(cilindros_f)
-                      & datos["model_year"].between(*anios)]
+                      & datos["weight"].between(*pesos)]
 
     m1, m2, m3 = st.columns(3)
     m1.metric("Carros", len(filtrados))
@@ -143,13 +141,12 @@ with tab_datos:
             width="stretch",
         )
     with g2:
-        promedio_anio = filtrados.groupby(["model_year", "origin"], as_index=False)["mpg"].mean()
         st.altair_chart(
-            alt.Chart(promedio_anio).mark_line(point=True).encode(
-                x=alt.X("model_year:O", title="Año del modelo (19xx)"),
-                y=alt.Y("mpg", title="mpg promedio"),
-                color=alt.Color("origin", title="Origen"),
-            ).properties(title="Rendimiento promedio por año", height=300),
+            alt.Chart(filtrados).mark_boxplot().encode(
+                x=alt.X("cylinders:O", title="Cilindros"),
+                y=alt.Y("mpg", title="Millas por galón"),
+                color=alt.Color("cylinders:O", legend=None),
+            ).properties(title="Rendimiento según los cilindros", height=300),
             width="stretch",
         )
 
@@ -159,19 +156,19 @@ with tab_modelo:
     st.markdown(
         """
 - **Datos:** 398 carros del dataset *Auto MPG*. Se separó 70 % para entrenar y 30 % para probar.
-- **Variables:** cilindros, peso, aceleración, año del modelo y origen. La cilindrada y la potencia salieron
-  por ser redundantes con el peso, y el nombre por ser un identificador.
+- **Variables:** cilindros, peso, aceleración y origen. La cilindrada y la potencia salieron por ser redundantes
+  con el peso, el nombre por ser un identificador y el año del modelo por ser una variable temporal.
 - **Pipeline:** imputación con la mediana y escalado de las numéricas, One Hot para el origen y regresión Ridge.
   Todo se ajustó solo con el entrenamiento para evitar fuga de datos.
 - **Selección:** se compararon 4 modelos clásicos y 3 ensambles con validación cruzada de 5 pliegues.
-  Solo la regresión lineal y la red neuronal no sobreajustaron, y el ANOVA no mostró diferencia entre ellas,
-  así que se eligió la más sencilla.
+  Solo la regresión lineal no sobreajustó, y el ANOVA no mostró diferencias entre los modelos,
+  así que se eligió la regresión lineal, que además es la más sencilla.
 """
     )
     c1, c2, c3 = st.columns(3)
-    c1.metric("R² en prueba", "0,831")
-    c2.metric("RMSE en prueba", "3,1 mpg")
-    c3.metric("MAE en prueba", "2,4 mpg")
+    c1.metric("R² en prueba", "0,717")
+    c2.metric("RMSE en prueba", "4,0 mpg")
+    c3.metric("MAE en prueba", "3,2 mpg")
 
     st.markdown("**Coeficientes de la regresión** (las numéricas están estandarizadas)")
     preparar = modelo.named_steps["preparar"]
